@@ -1,0 +1,466 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<title>Точка невозврата — проект по биологии</title>
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; image-rendering: pixelated; }
+  body {
+    margin: 0; background: #0d0d1a; color: #f4f4f4;
+    font-family: 'Press Start 2P', monospace; font-size: 10px;
+    display: flex; justify-content: center; align-items: center;
+    min-height: 100vh; padding: 16px;
+  }
+  #game {
+    width: 100%; max-width: 720px; background: #1a1c2c;
+    border: 4px solid #41a6f6; box-shadow: 8px 8px 0 #000;
+    padding: 20px;
+  }
+  h1 { font-size: 18px; color: #ffcd75; text-align: center; margin: 0 0 6px; text-shadow: 3px 3px 0 #000; }
+  #subtitle { text-align: center; color: #94b0c2; font-size: 8px; margin-bottom: 16px; }
+
+  /* HUD */
+  #hud { display: flex; gap: 10px; margin-bottom: 16px; }
+  .stat { flex: 1; }
+  .stat-label { display: flex; justify-content: space-between; font-size: 7px; margin-bottom: 4px; }
+  .bar { height: 14px; background: #0d0d1a; border: 2px solid #000; overflow: hidden; }
+  .bar-fill { height: 100%; transition: width 0.5s; }
+  #hp-fill { background: #ff5252; width: 100%; }
+  #mind-fill { background: #41a6f6; width: 100%; }
+  #add-fill { background: #ffcd75; width: 0%; }
+
+  /* Сцена */
+  #scene-box {
+    background: #0d0d1a; border: 3px solid #41a6f6;
+    padding: 16px; margin-bottom: 16px; min-height: 120px;
+    line-height: 2; display: flex; gap: 16px; align-items: flex-start;
+  }
+  #sprite { width: 80px; height: 80px; flex-shrink: 0; background: #1a1c2c; border: 2px solid #000; }
+  #scene-text { flex: 1; }
+
+  /* Выборы */
+  #choices button {
+    display: block; width: 100%; text-align: left;
+    font-family: 'Press Start 2P', monospace; font-size: 9px;
+    padding: 14px; margin: 8px 0; cursor: pointer;
+    background: #41a6f6; color: #1a1c2c; border: 3px solid #000;
+    box-shadow: 4px 4px 0 #000; line-height: 1.6;
+  }
+  #choices button:hover { background: #73eff7; }
+  #choices button:active { transform: translate(3px,3px); box-shadow: 1px 1px 0 #000; }
+
+  /* Финал */
+  #ending { display: none; text-align: center; }
+  #ending h2 { font-size: 14px; margin: 0 0 16px; }
+  #ending .sci { font-size: 8px; color: #94b0c2; line-height: 2; margin: 16px 0; text-align: left; background: #0d0d1a; padding: 14px; border: 2px solid #41a6f6; }
+  #ending button {
+    font-family: 'Press Start 2P', monospace; font-size: 11px;
+    padding: 14px 28px; background: #38b764; color: #1a1c2c;
+    border: 3px solid #000; box-shadow: 4px 4px 0 #000; cursor: pointer;
+  }
+
+  /* Заставка */
+  #splash {
+    position: fixed; inset: 0; background: #0d0d1a; z-index: 999;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    text-align: center; padding: 20px;
+  }
+  #splash h1 { font-size: 24px; animation: blink 1.2s infinite; }
+  @keyframes blink { 50% { opacity: 0.6; } }
+  #splash p { color: #94b0c2; line-height: 2.2; font-size: 9px; max-width: 500px; }
+  #splash button {
+    margin-top: 24px; font-family: 'Press Start 2P', monospace;
+    font-size: 12px; padding: 16px 32px; background: #38b764; color: #1a1c2c;
+    border: 4px solid #000; box-shadow: 6px 6px 0 #000; cursor: pointer;
+  }
+</style>
+</head>
+<body>
+
+<!-- ЗАСТАВКА -->
+<div id="splash">
+  <h1>ТОЧКА
+НЕВОЗВРАТА</h1>
+  <p>История одного подростка.
+Одна вечеринка. Один выбор,
+который меняет всё.</p>
+  <p style="color:#ff5252; font-size:8px;">На основе реальных механизмов работы дофаминовой системы</p>
+  <button onclick="startGame()">▶ НАЧАТЬ ИСТОРИЮ</button>
+</div>
+
+<!-- ИГРА -->
+<div id="game">
+  <h1>ТОЧКА НЕВОЗВРАТА</h1>
+  <div id="subtitle">проект по биологии · дофамин и зависимость</div>
+
+  <div id="hud">
+    <div class="stat">
+      <div class="stat-label"><span>❤ ЗДОРОВЬЕ</span><span id="hp-val">100</span></div>
+      <div class="bar"><div class="bar-fill" id="hp-fill"></div></div>
+    </div>
+    <div class="stat">
+      <div class="stat-label"><span>🧠 РАССУДОК</span><span id="mind-val">100</span></div>
+      <div class="bar"><div class="bar-fill" id="mind-fill"></div></div>
+    </div>
+    <div class="stat">
+      <div class="stat-label"><span>⚠ ЗАВИСИМОСТЬ</span><span id="add-val">0</span></div>
+      <div class="bar"><div class="bar-fill" id="add-fill"></div></div>
+    </div>
+  </div>
+
+  <div id="scene-box">
+    <canvas id="sprite" width="80" height="80"></canvas>
+    <div id="scene-text">...</div>
+  </div>
+
+  <div id="choices"></div>
+
+  <div id="ending">
+    <h2 id="end-title"></h2>
+    <div class="sci" id="end-sci"></div>
+    <button onclick="location.reload()">▶ ПРОЙТИ ЗАНОВО</button>
+  </div>
+</div>
+
+<script>
+// ============================================================
+// СОСТОЯНИЕ
+// ============================================================
+const S = {
+  hp: 100,       // здоровье
+  mind: 100,     // рассудок
+  addiction: 0,  // зависимость (0–100)
+  scene: 'start',
+  usedDose: false,
+};
+
+// ============================================================
+// СЦЕНАРИЙ (ветвящееся дерево)
+// ============================================================
+const scenes = {
+
+  // ---------- АКТ 1: ВЕЧЕРИНКА ----------
+  start: {
+    text: 'Пятница. Вечеринка у друга. Музыка, смех, знакомые лица. Ты чувствуешь себя немного не в своей тарелке. Вдруг друг подходит с таблеткой: «Попробуй, это круто. Один раз ничего не будет».',
+    face: 'neutral',
+    choices: [
+      { text: 'Попробовать', next: 'took', effect: () => {
+          S.addiction += 20; S.mind -= 10; S.usedDose = true;
+      }},
+      { text: 'Отказаться и уйти домой', next: 'refused', effect: () => {
+          S.mind += 5;
+      }},
+      { text: 'Спросить, что это', next: 'ask' },
+    ],
+  },
+
+  ask: {
+    text: '«Да просто таблетка, расслабляет. Все пробуют, ты чего?» — друг смеётся. Он выглядит уверенно. Ты колеблешься. На часах 11 вечера.',
+    face: 'neutral',
+    choices: [
+      { text: 'Всё равно попробовать', next: 'took', effect: () => {
+          S.addiction += 20; S.mind -= 10; S.usedDose = true;
+      }},
+      { text: 'Нет, я домой', next: 'refused', effect: () => { S.mind += 5; }},
+    ],
+  },
+
+  refused: {
+    text: 'Ты уходишь. На улице прохладно, но на душе спокойно. Дома родители ещё не спят — мама спрашивает, как прошло. Ты говоришь: «Нормально». И это правда.',
+    face: 'happy',
+    choices: [
+      { text: 'Лечь спать', next: 'good_end' },
+    ],
+  },
+
+  // ---------- АКТ 2: ПЕРВЫЙ ПИК ----------
+  took: {
+    text: 'Ты глотаешь таблетку. Сначала ничего. Через 15 минут мир становится ярче: музыка бьёт в грудь, цвета переливаются, ты чувствуешь невероятный прилив энергии. Сердце колотится. Это эйфория.',
+    face: 'high',
+    choices: [
+      { text: 'Как же круто!', next: 'after_high', effect: () => {
+          S.hp -= 5;
+      }},
+      { text: 'Мне страшно от того, как сильно я себя чувствую', next: 'scared', effect: () => {
+          S.mind -= 5; S.hp -= 5;
+      }},
+    ],
+  },
+
+  scared: {
+    text: 'Ты решаешь поговорить с другом. Он смеётся: «Всё нормально, просто расслабься». Но ты чувствуешь, что пульс слишком частый. Ты решаешь позвонить старшей сестре.',
+    face: 'sad',
+    choices: [
+      { text: 'Позвонить и попросить помощи', next: 'help_early', effect: () => {
+          S.mind += 10; S.addiction -= 5;
+      }},
+      { text: 'Решить, что это просто паника, и остаться', next: 'after_high', effect: () => {
+          S.mind -= 10;
+      }},
+    ],
+  },
+
+  help_early: {
+    text: 'Сестра отвечает сразу. Она приезжает через 20 минут и забирает тебя. В машине она спокойно объясняет, что произошло с твоим мозгом. Ты слушаешь. Ты в безопасности. Ты не один.',
+    face: 'sad',
+    choices: [{ text: 'Дальше', next: 'helping_end' }],
+  },
+
+  // ---------- АКТ 3: ПОСЛЕ ----------
+  after_high: {
+    text: 'Через 4 часа эйфория уходит. Приходит пустота. Всё кажется серым: музыка раздражает, разговоры бесят, даже любимая еда не радует. Это «отходняк» — мозг истощил дофамин и ждёт новой дозы.',
+    face: 'sad',
+    choices: [
+      { text: 'Просто переждать', next: 'next_week', effect: () => {
+          S.addiction += 10; S.mind -= 10;
+      }},
+      { text: 'Позвонить тому другу — может, у него есть ещё', next: 'seek_more', effect: () => {
+          S.addiction += 25; S.mind -= 15;
+      }},
+    ],
+  },
+
+  // ---------- АКТ 4: ПРИВЫКАНИЕ ----------
+  next_week: {
+    text: 'Неделя проходит тяжело. Ты не можешь сосредоточиться на уроках. Любимые игры кажутся скучными. Ты не понимаешь, что с тобой. На выходных тот же друг пишет: «Ты как? Есть ещё».',
+    face: 'sad',
+    choices: [
+      { text: 'Сказать «нет»', next: 'refuse_second', effect: () => {
+          S.mind += 10; S.addiction -= 5;
+      }},
+      { text: 'Сказать «да»', next: 'second_time', effect: () => {
+          S.addiction += 25; S.mind -= 15;
+      }},
+    ],
+  },
+
+  refuse_second: {
+    text: 'Ты держишься. Это трудно, но с каждым днём становится чуть легче. Ты начинаешь понимать, что происходит. Через месяц ты чувствуешь себя почти нормально. Почти.',
+    face: 'neutral',
+    choices: [{ text: 'Дальше', next: 'helping_end' }],
+  },
+
+  seek_more: {
+    text: 'Ты пишешь другу. Он отвечает: «Конечно, есть». Ты встречаешься с ним. На этот раз доза должна быть больше — чтобы почувствовать то же самое. Это называется толерантность: рецепторы привыкли.',
+    face: 'crave',
+    choices: [
+      { text: 'Взять ещё', next: 'second_time', effect: () => {
+          S.addiction += 30; S.mind -= 15; S.hp -= 10;
+      }},
+    ],
+  },
+
+  second_time: {
+    text: 'Второй раз. Потом третий. Ты уже не помнишь, как это — радоваться без таблетки. Оценки в школе падают. Родители замечают: ты замкнутый, бледный, раздражительный. Они спрашивают, что происходит. Что ты ответишь?',
+    face: 'crave',
+    choices: [
+      { text: 'Соврать: «Всё нормально»', next: 'lie_parents', effect: () => {
+          S.addiction += 15; S.mind -= 20; S.hp -= 10;
+      }},
+      { text: 'Признаться родителям', next: 'confess', effect: () => {
+          S.mind += 20; S.addiction -= 10;
+      }},
+    ],
+  },
+
+  lie_parents: {
+    text: 'Ты врёшь. Они верят, но смотрят с подозрением. Проходит ещё месяц. Дозы растут. Ты больше не чувствуешь эйфории — только желание почувствовать хоть что-то. Твоё тело слабеет.',
+    face: 'crave',
+    choices: [
+      { text: 'Продолжать', next: 'spiral', effect: () => {
+          S.addiction += 20; S.hp -= 20; S.mind -= 20;
+      }},
+    ],
+  },
+
+  // ---------- АКТ 5: ДНО ----------
+  spiral: {
+    text: 'Ночью ты не можешь спать. Сердце бьётся неровно. Мысли путаются. Ты понимаешь, что что-то не так, но остановиться не можешь. Всё, что раньше радовало — друзья, музыка, спорт — кажется бессмысленным.',
+    face: 'crave',
+    choices: [
+      { text: 'Всё равно продолжать', next: 'bad_end', effect: () => {
+          S.addiction += 20; S.hp -= 15; S.mind -= 15;
+      }},
+      { text: 'Позвонить маме поздно ночью', next: 'confess', effect: () => {
+          S.mind += 15; S.addiction -= 5;
+      }},
+    ],
+  },
+
+  // ---------- АКТ 6: ПРИЗНАНИЕ / ПОМОЩЬ ----------
+  confess: {
+    text: 'Ты признаёшься. Сначала трудно: стыд, страх, слёзы. Но родители не кричат. Они обнимают. Мама говорит: «Мы справимся вместе». На следующий день — разговор с врачом. Это начало долгого пути, но ты уже не один.',
+    face: 'sad',
+    choices: [
+      { text: 'Принять помощь', next: 'helping_end', effect: () => {
+          S.mind += 20; S.hp += 10; S.addiction -= 15;
+      }},
+    ],
+  },
+
+  helping_end: {
+    text: 'Восстановление не быстрое. Месяцы. Терапия, спорт, сон. Постепенно обычные радости возвращаются — сначала слабо, потом ярче. Ты понимаешь: мозг восстановился не полностью, но достаточно, чтобы жить дальше. И ты знаешь цену этого пути.',
+    face: 'neutral',
+    ending: {
+      title: 'ТЫ ОСТАНОВИЛСЯ ВОВРЕМЯ',
+      color: '#38b764',
+      science: 'Что происходило с мозгом:\n\n• При приёме вещества дофаминовая система получала сигнал в 5–10 раз сильнее естественного.\n• Мозг, стараясь защититься, снижал чувствительность рецепторов (D2-рецепторов).\n• Из-за этого обычные радости (еда, общение, игры) перестали ощущаться.\n• После прекращения приёма рецепторы медленно восстанавливаются — месяцы, иногда годы.\n• Чем раньше остановиться, тем больше шансов вернуться к норме.\n\nЭто и есть зависимость: не «слабость», а перестройка биохимии мозга.',
+    },
+  },
+
+  bad_end: {
+    text: 'Проходит ещё несколько месяцев. Ты уже не помнишь себя прежним. Тело истощено, сон сбит, мысли только об одном. Родители в отчаянии. Друзья отдалились. Однажды утром ты просто не можешь встать с кровати. Это не конец истории — но точка, в которой начинается очень долгий путь назад.',
+    face: 'crave',
+    ending: {
+      title: 'ТОЧКА НЕВОЗВРАТА ПРОЙДЕНА',
+      color: '#ff5252',
+      science: 'Что произошло с мозгом:\n\n• Длительная стимуляция привела к глубокому истощению дофаминовой системы.\n• Рецепторы D2 «оглушены» — естественные радости не работают вообще (ангедония).\n• Мозг требует всё большие дозы просто для «нормы» (толерантность).\n• Отмена вызывает физическую ломку: тело болит, психика нестабильна.\n• Восстановление в этом состоянии возможно, но требует медицинской помощи и месяцев/лет.\n\nЭто не «сила воли». Это биохимия. И чем раньше обратиться — тем больше шансов.',
+    },
+  },
+
+  good_end: {
+    text: 'Ты не попробовал. На следующий день ты чувствуешь себя обычным — и это лучшая новость. Ты не узнал, каково это — но и не узнаешь, каково терять себя. Ты сделал выбор, о котором не пожалеешь.',
+    face: 'happy',
+    ending: {
+      title: 'ТЫ ПРОШЁЛ МИМО',
+      color: '#41a6f6',
+      science: 'Почему это важно:\n\n• Дофамин — это не «гормон удовольствия», а сигнал ожидания награды.\n• Естественные награды (еда, спорт, общение) дают умеренный, но устойчивый уровень.\n• Искусственная стимуляция даёт пик в 5–10 раз выше — и мозг запоминает этот путь.\n• Именно поэтому первый раз особенно опасен: мозг «запоминает» лёгкий путь к пику.\n• Отказ — это не слабость, а защита собственной биохимии.\n\nТы сохранил свою дофаминовую систему в норме. Это и есть здоровье.',
+    },
+  },
+};
+
+// ============================================================
+// ОТРИСОВКА СПРАЙТА (пиксельное лицо)
+// ============================================================
+function drawFace(face) {
+  const c = document.getElementById('sprite');
+  const ctx = c.getContext('2d');
+  ctx.imageSmoothingEnabled = false;
+  ctx.clearRect(0, 0, 80, 80);
+
+  // Голова
+  ctx.fillStyle = '#ffcd75';
+  ctx.fillRect(16, 16, 48, 48);
+
+  // Глаза
+  ctx.fillStyle = '#1a1c2c';
+  if (face === 'high') {
+    // «расширенные» зрачки
+    ctx.fillRect(24, 30, 12, 12);
+    ctx.fillRect(44, 30, 12, 12);
+  } else if (face === 'crave') {
+    // полузакрытые
+    ctx.fillRect(24, 34, 12, 4);
+    ctx.fillRect(44, 34, 12, 4);
+  } else {
+    ctx.fillRect(26, 30, 8, 8);
+    ctx.fillRect(46, 30, 8, 8);
+  }
+
+  // Рот
+  ctx.fillStyle = '#1a1c2c';
+  if (face === 'happy') {
+    ctx.fillRect(30, 50, 20, 4);
+    ctx.fillRect(26, 46, 4, 4);
+    ctx.fillRect(50, 46, 4, 4);
+  } else if (face === 'sad') {
+    ctx.fillRect(30, 54, 20, 4);
+    ctx.fillRect(26, 58, 4, 4);
+    ctx.fillRect(50, 58, 4, 4);
+  } else if (face === 'crave') {
+    // дрожащий рот + капли
+    ctx.fillRect(28, 52, 24, 4);
+    ctx.fillStyle = '#41a6f6';
+    ctx.fillRect(58, 38, 4, 12);
+  } else if (face === 'high') {
+    ctx.beginPath();
+    ctx.arc(40, 52, 8, 0, Math.PI);
+    ctx.fill();
+  } else {
+    ctx.fillRect(32, 52, 16, 4);
+  }
+}
+
+// ============================================================
+// РЕНДЕР
+// ============================================================
+function renderScene(key) {
+  const scene = scenes[key];
+  document.getElementById('scene-text').textContent = scene.text;
+  drawFace(scene.face || 'neutral');
+
+  const choicesDiv = document.getElementById('choices');
+  choicesDiv.innerHTML = '';
+
+  // Если сцена — финал
+  if (scene.ending) {
+    choicesDiv.style.display = 'none';
+    showEnding(scene.ending);
+    return;
+  }
+
+  scene.choices.forEach(c => {
+    const btn = document.createElement('button');
+    btn.textContent = '> ' + c.text;
+    btn.onclick = () => {
+      if (c.effect) c.effect();
+      clampStats();
+      updateHUD();
+      if (checkDeath()) return;
+      renderScene(c.next);
+    };
+    choicesDiv.appendChild(btn);
+  });
+
+  updateHUD();
+}
+
+function clampStats() {
+  S.hp = Math.max(0, Math.min(100, S.hp));
+  S.mind = Math.max(0, Math.min(100, S.mind));
+  S.addiction = Math.max(0, Math.min(100, S.addiction));
+}
+
+function updateHUD() {
+  document.getElementById('hp-val').textContent = S.hp;
+  document.getElementById('mind-val').textContent = S.mind;
+  document.getElementById('add-val').textContent = S.addiction;
+  document.getElementById('hp-fill').style.width = S.hp + '%';
+  document.getElementById('mind-fill').style.width = S.mind + '%';
+  document.getElementById('add-fill').style.width = S.addiction + '%';
+}
+
+function checkDeath() {
+  if (S.hp <= 0) {
+    showEnding({
+      title: 'ЗДОРОВЬЕ ПОДОРВАНО',
+      color: '#ff5252',
+      science: 'Тело не выдержало нагрузки. В реальности длительное употребление веществ разрушает сердечно-сосудистую систему, печень, мозг. Это не «сюжетный поворот» — это то, что происходит с организмом.\n\nЕсли ты или кто-то из близких столкнулся с зависимостью — обратись к врачу или на горячую линию. Это не стыдно.',
+    });
+    return true;
+  }
+  return false;
+}
+
+function showEnding(ending) {
+  document.getElementById('choices').style.display = 'none';
+  document.getElementById('scene-box').style.display = 'none';
+  const endDiv = document.getElementById('ending');
+  endDiv.style.display = 'block';
+  document.getElementById('end-title').textContent = ending.title;
+  document.getElementById('end-title').style.color = ending.color;
+  document.getElementById('end-sci').textContent = ending.science;
+  endDiv.scrollIntoView({ behavior: 'smooth' });
+}
+
+// ============================================================
+// СТАРТ
+// ============================================================
+function startGame() {
+  document.getElementById('splash').style.display = 'none';
+  renderScene('start');
+}
+</script>
+</body>
+</html>
